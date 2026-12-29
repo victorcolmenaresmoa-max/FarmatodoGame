@@ -31,7 +31,7 @@
   <main class="game-layout">
     <div class="world-wrap">
       <div class="world-label"><span class="live-dot"></span> FARMACIA · ÁREA DE ATENCIÓN <span id="horaJuego">09:00</span></div>
-      <canvas id="mundo" width="1100" height="650" aria-label="Vista interactiva de la farmacia"></canvas>
+      <div id="mundo" role="img" aria-label="Farmacia 3D explorable"></div>
       <div class="world-hint" id="worldHint">Usa WASD o las flechas para caminar. Acércate a un estante o cliente y pulsa E.</div>
       <div class="mobile-controls"><button data-move="up">▲</button><div><button data-move="left">◀</button><button data-move="down">▼</button><button data-move="right">▶</button></div><button id="accionMovil">E · Interactuar</button></div>
       <div class="interaction-tag" id="interactionTag" hidden></div>
@@ -66,5 +66,6 @@
   <p id="marcador" class="score-line"></p><p id="recordFinal" class="record-line"></p>
   <div id="repaso"></div><div class="final-actions"><button class="primary" onclick="pantalla('inicio')">Volver al inicio</button><button class="secondary" onclick="empezar(CASOS.length,false)">Jugar otra vez</button></div>
 </section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="js/datos.js"></script><script src="js/juego.js"></script>
 </body></html>
