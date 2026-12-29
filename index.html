@@ -1,66 +1,70 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Turno en la farmacia · Juego de práctica</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102a43">
+<title>Turno en la farmacia · Simulador</title>
 <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
-<section class="pantalla" id="inicio">
-  <svg viewBox="0 0 600 280" role="img" aria-label="Dibujo de la fachada de una farmacia con palmeras">
-    <rect width="600" height="280" fill="#9fd8ff"/>
-    <polygon points="230,95 300,30 370,95" fill="#1565c0"/>
-    <polygon points="50,130 90,90 510,90 550,130" fill="#1976d2"/>
-    <rect x="70" y="130" width="460" height="110" fill="#f4f6f8"/>
-    <rect x="190" y="100" width="220" height="34" rx="4" fill="#0d47a1"/>
-    <text x="300" y="125" text-anchor="middle" fill="#fff" font-size="24" font-weight="bold" font-family="sans-serif">FARMATODO</text>
-    <rect x="260" y="160" width="80" height="80" fill="#37474f"/>
-    <g fill="#90caf9"><rect x="100" y="155" width="120" height="55"/><rect x="380" y="155" width="120" height="55"/></g>
-    <rect y="240" width="600" height="40" fill="#cfd8dc"/>
-    <g id="palma"><rect x="40" y="110" width="9" height="135" fill="#8d6e63"/><path d="M45 110q-40-25-45 20q20-30 45-20q-15-45-40-30q30 0 40 30q10-45 45-30q-35 0-45 30q35-15 45 20q-20-30-45-20" fill="#2e7d32"/></g>
-    <use href="#palma" x="510"/>
-  </svg>
-  <h1>Turno en la farmacia</h1>
-  <p>Hoy te toca el mostrador del fondo. Llama los tickets, pregunta, revisa récipes, busca en las repisas y decide.</p>
-  <button onclick="empezar(8,false)">📚 Práctica (8 clientes, sin reloj)</button>
-  <button onclick="empezar(10,true)">⏱️ Hora pico (10 clientes, con reloj)</button>
-  <button onclick="empezar(CASOS.length,false)">🏆 Guardia completa (todos los casos)</button>
-  <p class="aviso">Juego hecho por fans, no oficial y sin relación con Farmatodo. Los casos están simplificados para practicar: confirma siempre con tus profesores, el prospecto y la normativa vigente. No sirve para tratar a nadie.</p>
-</section>
-
-<section class="pantalla" id="juego" hidden>
-  <div id="tablero"><span>TURNO</span><strong id="turno">--</strong><small id="cola"></small></div>
-  <div id="paciencia"><i></i></div>
-  <div id="llamar"><button></button></div>
-  <div id="mostrador">
-    <div class="cliente"><span id="cara"></span><div><b id="nombre"></b><p id="dice"></p></div></div>
-    <div id="receta"></div>
-    <div id="chat"></div>
-    <div id="preguntas"></div>
-    <div class="acciones">
-      <div><b>Bolsa:</b> <span id="bolsa"></span></div>
-      <button id="entregar" onclick="resolver('entregar')">🛍️ Entregar</button>
-      <button onclick="resolver('rechazar')">🚫 No vender</button>
-      <button onclick="resolver('referir')">🩺 Referir al médico</button>
+<section class="pantalla inicio" id="inicio">
+  <div class="hero-art"><div class="hero-cross">✚</div><div class="hero-shelf"></div><div class="hero-person">🧑🏽‍⚕️</div></div>
+  <div class="intro">
+    <span class="eyebrow">SIMULADOR DE FARMACIA</span><h1>Turno en la farmacia</h1>
+    <p>Entra, recorre los pasillos, revisa los estantes y atiende a cada cliente. Cada decisión cuenta.</p>
+    <div class="modes">
+      <button class="primary" onclick="empezar(8,false)">▶ Práctica <small>8 clientes · Sin reloj</small></button>
+      <button class="secondary" onclick="empezar(10,true)">⏱ Hora pico <small>10 clientes · Con reloj</small></button>
+      <button class="secondary" onclick="empezar(CASOS.length,false)">★ Guardia completa <small>Todos los casos</small></button>
     </div>
-  </div>
-  <div id="repisas">
-    <input id="buscar" type="search" placeholder="🔎 Buscar en las repisas…" oninput="pintarRepisa()">
-    <nav id="pestanas"></nav>
-    <div id="estante"></div>
+    <div class="best-score" id="recordInicio">Tu mejor puntuación: —</div>
+    <p class="disclaimer">Juego educativo de práctica, no oficial y sin relación con Farmatodo. Los casos son simplificados y no sustituyen la formación, el prospecto, la normativa ni el criterio profesional. No usar para tratar pacientes reales.</p>
   </div>
 </section>
 
-<section class="pantalla" id="final" hidden>
-  <h2>Fin del turno</h2>
-  <p id="marcador"></p>
-  <div id="repaso"></div>
-  <button onclick="pantalla('inicio')">Volver al inicio</button>
+<section class="pantalla game" id="juego" hidden>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">+</span><div><b>FARMACIA</b><small>Turno de práctica</small></div></div>
+    <div class="stats"><div><small>TICKET</small><b id="turno">—</b></div><div><small>PUNTOS</small><b id="puntos">0</b></div><div><small>EN COLA</small><b id="cola">0</b></div></div>
+    <button class="exit" onclick="salir()">✕ <span>Salir</span></button>
+  </header>
+  <main class="game-layout">
+    <div class="world-wrap">
+      <div class="world-label"><span class="live-dot"></span> FARMACIA · ÁREA DE ATENCIÓN <span id="horaJuego">09:00</span></div>
+      <canvas id="mundo" width="1100" height="650" aria-label="Vista interactiva de la farmacia"></canvas>
+      <div class="world-hint" id="worldHint">Usa WASD o las flechas para caminar. Acércate a un estante o cliente y pulsa E.</div>
+      <div class="mobile-controls"><button data-move="up">▲</button><div><button data-move="left">◀</button><button data-move="down">▼</button><button data-move="right">▶</button></div><button id="accionMovil">E · Interactuar</button></div>
+      <div class="interaction-tag" id="interactionTag" hidden></div>
+    </div>
+    <aside class="side-panel">
+      <div class="side-heading"><div><span class="eyebrow">TU JORNADA</span><h2>Mostrador</h2></div><span class="status-pill">EN TURNO</span></div>
+      <div class="customer-card" id="customerCard">
+        <div class="empty-customer"><span>🧑‍🤝‍🧑</span><b>La farmacia está abierta</b><p>Llama al siguiente cliente para comenzar a atender.</p><button class="primary" id="llamarBtn" onclick="llamar()">📣 Llamar siguiente</button></div>
+      </div>
+      <div class="shelf-tools">
+        <div class="section-title"><b>Explorar inventario</b><span id="stockCount"></span></div>
+        <input id="buscar" type="search" placeholder="⌕ Buscar medicamento..." oninput="pintarRepisa()">
+        <nav id="pestanas"></nav>
+        <div id="estante" class="product-list"></div>
+      </div>
+      <div class="basket">
+        <div class="section-title"><b>Productos seleccionados</b><span id="basketCount">0</span></div>
+        <div id="bolsa"><span class="muted">Aún no has seleccionado productos.</span></div>
+        <div class="decision-buttons">
+          <button class="deliver" id="entregar" onclick="resolver('entregar')" disabled>Entregar productos</button>
+          <button onclick="resolver('rechazar')">No vender</button>
+          <button onclick="resolver('referir')">Referir al médico</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <div id="modal" hidden><div class="modal-sheet"></div></div>
 </section>
 
-<div id="modal" hidden><div class="hoja"></div></div>
-<script src="js/datos.js"></script>
-<script src="js/juego.js"></script>
-</body>
-</html>
+<section class="pantalla final" id="final" hidden>
+  <div class="result-icon">✓</div><span class="eyebrow">JORNADA COMPLETADA</span><h1>Fin del turno</h1>
+  <p id="marcador" class="score-line"></p><p id="recordFinal" class="record-line"></p>
+  <div id="repaso"></div><div class="final-actions"><button class="primary" onclick="pantalla('inicio')">Volver al inicio</button><button class="secondary" onclick="empezar(CASOS.length,false)">Jugar otra vez</button></div>
+</section>
+<script src="js/datos.js"></script><script src="js/juego.js"></script>
+</body></html>
