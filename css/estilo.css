@@ -1,0 +1,43 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;max-width:720px;padding:12px;font-family:system-ui,sans-serif;background:#eef4fb;color:#152536}
+h1,h2{color:#0d47a1;margin:.4em 0}
+svg{width:100%;border-radius:14px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:#1565c0;color:#fff;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+#inicio>button,#llamar button{display:block;width:100%;margin:8px 0;font-size:1.05rem}
+.aviso{font-size:.8rem;color:#546e7a}
+#tablero{background:#10233f;color:#fff;border-radius:12px;padding:8px;text-align:center}
+#tablero strong{display:block;font:bold 2.4rem monospace;color:#ffca28}
+#paciencia{height:8px;background:#cfd8dc;border-radius:4px;margin-top:6px}
+#paciencia i{display:block;height:100%;background:#ef6c00;border-radius:4px}
+.cliente{display:flex;gap:12px;margin:12px 0;align-items:flex-start}
+#cara{font-size:3rem}
+#dice{background:#fff;border-radius:12px;padding:10px;margin:4px 0}
+#receta{background:#fffdf3;border:1px solid #d7ccb0;border-radius:6px;padding:12px;margin:8px 0;box-shadow:0 2px 6px #0002}
+#receta header{border-bottom:2px solid #1565c0;text-align:center;padding-bottom:6px}
+#receta footer{display:flex;justify-content:space-between;text-align:center;align-items:flex-end}
+.mano,.firma{font-family:"Segoe Print","Bradley Hand",cursive;color:#1a237e}
+.sello{display:inline-block;border:2px solid #5e35b1;color:#5e35b1;border-radius:50%;padding:10px;font-size:.7rem;transform:rotate(-10deg)}
+#chat p{padding:8px 12px;border-radius:12px;margin:6px 0;width:fit-content;max-width:85%}
+.yo{background:#bbdefb;margin-left:auto!important}
+.el{background:#fff}
+button.pregunta{background:#fff;color:#0d47a1;border:1px solid #90caf9;margin:3px;font-size:.9rem}
+.acciones{background:#fff;border-radius:12px;padding:10px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px}
+.acciones>div{width:100%}
+.chip{font-size:.85rem;padding:5px 10px;background:#2e7d32;margin:2px}
+#buscar{width:100%;padding:10px;font:inherit;border-radius:10px;border:1px solid #90caf9}
+#pestanas{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+#pestanas button{font-size:.8rem;padding:6px 10px;background:#cfd8dc;color:#152536}
+#pestanas button.activa{background:#0d47a1;color:#fff}
+#estante{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;border-bottom:10px solid #8d6e63;padding-bottom:8px}
+.caja{background:#fff;border-radius:8px;padding:8px;border-top:6px solid #1976d2;display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+.caja div{display:flex;gap:4px;margin-top:auto}
+.caja button{flex:1;padding:6px;font-size:.85rem}
+.caja .ficha{background:#607d8b}
+.rx,.libre{font-size:.7rem;font-weight:bold;color:#c62828}
+.libre{color:#2e7d32}
+#modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}
+.hoja{background:#fff;border-radius:14px;padding:18px;max-width:460px;width:100%;max-height:90vh;overflow:auto}
+.hoja button{display:block;width:100%;margin-top:8px}
+article{background:#fff;border-radius:10px;padding:10px;margin:8px 0}
