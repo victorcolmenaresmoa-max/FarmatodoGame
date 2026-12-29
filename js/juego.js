@@ -1,131 +1,42 @@
+// Simulador visual: movimiento, clientes, estantes y atención.
 const $ = s => document.querySelector(s);
 const prod = id => PRODUCTOS.find(p => p.id === id);
-const mezclar = a => { a = [...a]; for (let i = a.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
-let E; // estado del turno
-
-function pantalla(id){ document.querySelectorAll(".pantalla").forEach(p => p.hidden = p.id !== id); window.scrollTo(0,0); }
-
-function empezar(total, reloj){
-  clearInterval(E && E.timer);
-  E = { fila: mezclar(CASOS).slice(0,total), i:-1, puntos:0, max:0, aciertos:0, errores:[], reloj, bolsa:[], cat:0 };
-  pantalla("juego"); esperar();
-}
-
-function ticket(i){ return "F-" + String(i+1).padStart(2,"0"); }
-
-function esperar(){
-  clearInterval(E.timer);
-  const quedan = E.fila.length - E.i - 1;
-  $("#turno").textContent = E.i < 0 ? "--" : ticket(E.i);
-  $("#cola").textContent = `En cola: ${quedan} · Puntos: ${E.puntos}`;
-  $("#mostrador").hidden = true; $("#repisas").hidden = true; $("#llamar").hidden = false;
-  $("#llamar button").textContent = `📢 Llamar turno ${ticket(E.i+1)}`;
-}
-
-function llamar(){
-  E.i++; E.c = E.fila[E.i]; E.bolsa = []; E.hechas = new Set(); E.cerrado = false;
-  $("#llamar").hidden = true; $("#mostrador").hidden = false; $("#repisas").hidden = false;
-  $("#turno").textContent = ticket(E.i);
-  $("#cola").textContent = `En cola: ${E.fila.length-E.i-1} · Puntos: ${E.puntos}`;
-  const c = E.c;
-  $("#cara").textContent = c.cara; $("#nombre").textContent = c.nombre; $("#dice").textContent = c.dice;
-  $("#chat").innerHTML = "";
-  $("#preguntas").innerHTML = "";
-  c.preguntas.forEach(([q,r], k) => {
-    const b = document.createElement("button"); b.className = "pregunta"; b.textContent = q;
-    b.onclick = () => { E.hechas.add(k); b.disabled = true; $("#chat").insertAdjacentHTML("beforeend", `<p class="yo">${q}</p><p class="el">${r}</p>`); };
-    $("#preguntas").append(b);
-  });
-  pintarReceta(c); pintarRepisa(); pintarBolsa();
-  $("#paciencia").hidden = !E.reloj;
-  if (E.reloj) {
-    let t = 90; const barra = $("#paciencia i"); barra.style.width = "100%";
-    E.timer = setInterval(() => { t--; barra.style.width = (t/90*100) + "%"; if (t <= 0) resolver(null); }, 1000);
-  }
-}
-
-function pintarReceta(c){
-  const r = $("#receta"); r.hidden = !c.receta; if (!c.receta) return;
-  const f = new Date(); f.setDate(f.getDate() - c.hace);
-  r.innerHTML = `<header><b>Dr(a). M. Ficticio</b><br><small>Médico cirujano · MPPS 00000 · Récipe de práctica</small></header>
-    <p><small>Paciente:</small> ${c.receta.paciente}<br><small>Fecha:</small> ${f.toLocaleDateString("es-VE")}</p>
-    <p class="mano"><b>Rp/</b><br>${c.receta.lineas.join("<br>")}</p>
-    <footer><span>${c.receta.firma ? '<em class="firma">M. Ficticio</em>' : "______"}<br><small>Firma</small></span>
-    <span>${c.receta.sello ? '<em class="sello">SELLO<br>MPPS 00000</em>' : "______<br><small>Sello</small>"}</span></footer>`;
-}
-
-function pintarRepisa(){
-  $("#pestanas").innerHTML = "";
-  CATEGORIAS.forEach((n,i) => {
-    const b = document.createElement("button"); b.textContent = n; b.className = i === E.cat ? "activa" : "";
-    b.onclick = () => { E.cat = i; $("#buscar").value = ""; pintarRepisa(); };
-    $("#pestanas").append(b);
-  });
-  const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  const q = norm($("#buscar").value.trim());
-  const lista = PRODUCTOS.filter(p => q ? norm(p.nombre).includes(q) : p.cat === E.cat);
-  $("#estante").innerHTML = lista.length ? "" : "<p>No hay nada con ese nombre.</p>";
-  lista.forEach(p => {
-    const d = document.createElement("div"); d.className = "caja";
-    d.innerHTML = `<b>${p.nombre}</b><small>${p.pres}</small>${p.rx ? '<span class="rx">Con récipe</span>' : '<span class="libre">Venta libre</span>'}
-      <div><button class="ficha">Ficha</button><button class="tomar">Tomar</button></div>`;
-    d.querySelector(".ficha").onclick = () => modal(`<h3>${p.nombre}</h3><p><b>Uso:</b> ${p.uso}</p><p><b>Ojo:</b> ${p.ojo}</p>`, [["Cerrar", cerrar]]);
-    d.querySelector(".tomar").onclick = () => { if (!E.bolsa.includes(p.id)) E.bolsa.push(p.id); pintarBolsa(); };
-    $("#estante").append(d);
-  });
-}
-
-function pintarBolsa(){
-  $("#bolsa").innerHTML = E.bolsa.length ? "" : "<em>Vacía</em>";
-  E.bolsa.forEach(id => {
-    const b = document.createElement("button"); b.className = "chip"; b.textContent = prod(id).nombre + " ✕";
-    b.onclick = () => { E.bolsa = E.bolsa.filter(x => x !== id); pintarBolsa(); };
-    $("#bolsa").append(b);
-  });
-  $("#entregar").disabled = !E.bolsa.length;
-}
-
-function modal(html, botones){
-  $("#modal").hidden = false; $("#modal .hoja").innerHTML = html;
-  botones.forEach(([t,fn]) => { const b = document.createElement("button"); b.textContent = t; b.onclick = fn; $("#modal .hoja").append(b); });
-}
-function cerrar(){ $("#modal").hidden = true; }
-
-// ¿La acción y los productos son correctos?
-function evaluar(c, accion){
-  if (!accion || ![].concat(c.accion).includes(accion)) return false;
-  if (accion !== "entregar") return true;
-  return E.bolsa.length === c.ok.length && c.ok.every(g => g.some(id => E.bolsa.includes(id)));
-}
-
-function resolver(accion){
-  if (E.cerrado) return; E.cerrado = true; clearInterval(E.timer); cerrar();
-  const c = E.c, bien = evaluar(c, accion);
-  const claves = c.preguntas.map((p,k) => p[2] ? k : -1).filter(k => k >= 0);
-  const entrevisto = claves.every(k => E.hechas.has(k));
-  E.max += 100 + 20 + (c.consejo ? 50 : 0);
-  const seguir = extra => {
-    let pts = (bien ? 100 : 0) + (bien && entrevisto ? 20 : 0) + extra;
-    E.puntos += pts; if (bien) E.aciertos++; else E.errores.push(c);
-    const titulo = !accion ? "⏰ Se cansó de esperar" : bien ? "✅ ¡Bien atendido!" : "❌ Ojo aquí";
-    modal(`<h3>${titulo}</h3><p><b>Lo correcto:</b> ${correcto(c)}</p><p>${c.explica}</p>
-      ${!entrevisto ? "<p>💡 Te faltó hacer alguna pregunta importante.</p>" : ""}<p><b>+${pts} puntos</b></p>`,
-      [[E.i+1 < E.fila.length ? "Siguiente" : "Ver resumen", () => { cerrar(); E.i+1 < E.fila.length ? esperar() : resumen(); }]]);
-  };
-  if (bien && c.consejo) {
-    modal(`<h3>El cliente pregunta:</h3><p>${c.consejo.q}</p>`, c.consejo.o.map((o,k) => [o, () => seguir(k === c.consejo.c ? 50 : 0)]));
-  } else seguir(0);
-}
-
-function correcto(c){
-  const nombres = { entregar: c.ok && "entregar " + c.ok.map(g => g.map(id => prod(id).nombre).join(" o ")).join(" + "), rechazar: "no vender", referir: "referir al médico" };
-  return [].concat(c.accion).map(a => nombres[a]).join(", o ") + ".";
-}
-
-function resumen(){
-  pantalla("final");
-  $("#marcador").textContent = `${E.puntos} de ${E.max} puntos · ${E.aciertos}/${E.fila.length} bien atendidos`;
-  $("#repaso").innerHTML = E.errores.length
-    ? "<h3>Para repasar</h3>" + E.errores.map(c => `<article><b>${c.cara} ${c.nombre}:</b> «${c.dice}»<p>${correcto(c)} ${c.explica}</p></article>`).join("")
-    : "<h3>¡Turno perfecto, doctor! 🎉</h3>";
-}
+const mezclar = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a; };
+let E, world, ctx, lastFrame=0, keys={}, moveTimer=null;
+const W=1100,H=650, iso=(x,y,z=0)=>({x:W/2+(x-y)*.78,y:115+(x+y)*.38-z});
+const shelves=[{x:170,y:140,cat:0,label:"DOLOR"},{x:390,y:110,cat:1,label:"ALERGIAS"},{x:620,y:125,cat:2,label:"ESTÓMAGO"},{x:850,y:150,cat:3,label:"RESPIRATORIO"},{x:175,y:360,cat:4,label:"ANTIBIÓTICOS"},{x:420,y:385,cat:5,label:"CRÓNICOS"},{x:700,y:385,cat:6,label:"CONTROLADOS"},{x:900,y:380,cat:7,label:"OTROS"}];
+function pantalla(id){document.querySelectorAll(".pantalla").forEach(p=>p.hidden=p.id!==id);window.scrollTo(0,0);if(id==="inicio")actualizarRecord();}
+function actualizarRecord(){const n=Number(localStorage.getItem("farmatodoRecord")||0);$("#recordInicio").textContent="Tu mejor puntuación: "+(n?n+" puntos":"—");}
+function empezar(total,reloj){clearInterval(E&&E.timer);E={fila:mezclar(CASOS).slice(0,total),i:-1,puntos:0,max:0,aciertos:0,errores:[],reloj,bolsa:[],cat:0,elapsed:0,player:{x:545,y:500,dir:0},customers:[],active:null};shelves.forEach((s,i)=>E.customers.push({x:90+(i%4)*245,y:250+Math.floor(i/4)*105,phase:i,skin:i%4}));pantalla("juego");iniciarMundo();esperar();}
+function iniciarMundo(){world=$("#mundo");ctx=world.getContext("2d");requestAnimationFrame(frame);window.addEventListener("keydown",tecla);window.addEventListener("keyup",soltar);$("#stockCount").textContent=PRODUCTOS.length+" productos";pintarRepisa();}
+function tecla(e){if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==="e"||e.key==="Enter")interactuar();}
+function soltar(e){keys[e.key.toLowerCase()]=false;}
+function frame(t){if(!E||$("#juego").hidden)return;const dt=Math.min((t-lastFrame)/16.67||1,2);lastFrame=t;mover(dt);dibujar(t);requestAnimationFrame(frame);}
+function mover(dt){const p=E.player;let dx=0,dy=0;if(keys.w||keys.arrowup)dy-=1;if(keys.s||keys.arrowdown)dy+=1;if(keys.a||keys.arrowleft)dx-=1;if(keys.d||keys.arrowright)dx+=1;if(dx||dy){const l=Math.hypot(dx,dy);p.x+=dx/l*2.5*dt;p.y+=dy/l*2.5*dt;p.x=Math.max(45,Math.min(1050,p.x));p.y=Math.max(100,Math.min(585,p.y));p.dir=Math.atan2(dy,dx);}const near=objetivoCercano();const tag=$("#interactionTag");if(near){tag.hidden=false;tag.textContent="E · "+near.label;}else tag.hidden=true;}
+function objetivoCercano(){const p=E.player;let best=null,dist=1e9;shelves.forEach((s,i)=>{const d=Math.hypot(p.x-s.x,p.y-s.y);if(d<dist){dist=d;best={type:"shelf",item:s,index:i,label:"Explorar "+s.label};}});if(E.active){const d=Math.hypot(p.x-545,p.y-490);if(d<dist){dist=d;best={type:"counter",label:"Atender en el mostrador"};}}if(dist>135)return null;return best;}
+function interactuar(){if(!E)return;const o=objetivoCercano();if(!o){$("#worldHint").textContent="Acércate a un estante o al mostrador para interactuar.";return;}if(o.type==="shelf"){E.cat=shelves[o.index].cat;$("#buscar").value="";pintarRepisa();$("#worldHint").textContent="Estás revisando el estante: "+shelves[o.index].label+". Selecciona un producto en el inventario.";}else $("#customerCard").scrollIntoView({behavior:"smooth",block:"nearest"});}
+function dibujar(t){ctx.clearRect(0,0,W,H);ctx.fillStyle="#d8e9e8";ctx.fillRect(0,0,W,H); // paredes
+ctx.fillStyle="#edf5f3";ctx.fillRect(0,0,W,300);ctx.fillStyle="#c6d9d8";ctx.fillRect(0,292,W,9);
+for(let i=0;i<8;i++){const x=30+i*145;ctx.fillStyle="#a9d5e3";ctx.fillRect(x,35,100,155);ctx.strokeStyle="#fff";ctx.lineWidth=8;ctx.strokeRect(x,35,100,155);ctx.beginPath();ctx.moveTo(x+50,35);ctx.lineTo(x+50,190);ctx.moveTo(x,110);ctx.lineTo(x+100,110);ctx.stroke();}
+ctx.fillStyle="#c8d7d5";ctx.fillRect(0,300,W,350);for(let x=0;x<W;x+=95){ctx.strokeStyle="#b8c9c8";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,300);ctx.lineTo(x-90,650);ctx.stroke();}for(let y=350;y<650;y+=55){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+shelves.forEach((s,i)=>drawShelf(s,i));drawCounter();E.customers.forEach((c,i)=>drawPerson(c.x+Math.sin(t/900+c.phase)*3,c.y,"#"+["b97850","d69b75","875d49","e1b28c"][c.skin],false,i));drawPerson(E.player.x,E.player.y,"#c48a65",true,0);drawBubble();}
+function drawShelf(s,i){const x=s.x,y=s.y;ctx.fillStyle="#8da9b0";ctx.fillRect(x-70,y-20,145,55);ctx.fillStyle="#f9ffff";ctx.fillRect(x-70,y-58,145,39);ctx.fillStyle="#137bb2";ctx.fillRect(x-70,y-63,145,8);ctx.fillStyle="#fff";ctx.font="bold 11px sans-serif";ctx.textAlign="center";ctx.fillText(s.label,x,y-45);for(let row=0;row<2;row++)for(let k=0;k<7;k++){ctx.fillStyle=["#4e9d86","#e3aa4d","#5b83bd","#b66e8d","#8bb9c2"][((k+row+i)%5)];ctx.fillRect(x-60+k*19,y-12+row*22,12,17);ctx.fillStyle="#ffffff88";ctx.fillRect(x-58+k*19,y-10+row*22,8,3);}ctx.fillStyle="#587780";ctx.fillRect(x-76,y+35,155,8);}
+function drawCounter(){ctx.fillStyle="#8b9fa3";ctx.fillRect(360,475,390,45);ctx.fillStyle="#f9ffff";ctx.fillRect(360,455,390,23);ctx.fillStyle="#b5d8de";ctx.fillRect(390,480,18,95);ctx.fillRect(710,480,18,95);ctx.fillStyle="#1c6f93";ctx.fillRect(480,438,70,13);ctx.fillStyle="#fff";ctx.font="bold 12px sans-serif";ctx.textAlign="center";ctx.fillText("MOSTRADOR",545,448);}
+function drawPerson(x,y,skin,player,i){const p=iso(x/1.55,y/1.55);ctx.save();ctx.translate(x,y);ctx.fillStyle="#35515b33";ctx.beginPath();ctx.ellipse(0,14,20,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=player?"#fff":"#"+["287e9e","d36d8c","4d876d","c18a49"][i%4];ctx.fillRect(-13,-25,26,29);ctx.fillStyle=skin;ctx.beginPath();ctx.arc(0,-35,12,0,Math.PI*2);ctx.fill();ctx.fillStyle="#49382f";ctx.beginPath();ctx.arc(0,-40,12,Math.PI,Math.PI*2);ctx.fill();ctx.fillStyle="#243b48";ctx.fillRect(-10,3,8,15);ctx.fillRect(2,3,8,15);if(player){ctx.fillStyle="#e9f6fa";ctx.fillRect(-13,-23,26,5);ctx.fillStyle="#0878c9";ctx.fillRect(-4,-23,8,17);}ctx.restore();}
+function drawBubble(){if(!E.active)return;ctx.save();ctx.fillStyle="#fff";ctx.strokeStyle="#d8e7e9";ctx.lineWidth=2;roundRect(ctx,690,310,365,78,14);ctx.fill();ctx.stroke();ctx.fillStyle="#183247";ctx.font="bold 14px sans-serif";ctx.textAlign="left";wrapText(ctx,E.active.dice,708,338,330,20);ctx.restore();}
+function roundRect(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r);}
+function wrapText(c,text,x,y,max,line){let words=text.split(" "),s="";for(let n=0;n<words.length;n++){let test=s+words[n]+" ";if(c.measureText(test).width>max&&n){c.fillText(s,x,y);s=words[n]+" ";y+=line;}else s=test;}c.fillText(s,x,y);}
+function esperar(){if(!E)return;$("#turno").textContent="—";$("#cola").textContent=E.fila.length-E.i-1;$("#llamarBtn").disabled=E.i+1>=E.fila.length;$("#llamarBtn").textContent=E.i+1>=E.fila.length?"Turno finalizado":"📣 Llamar siguiente";$("#customerCard").innerHTML='<div class="empty-customer"><span>🧑‍🤝‍🧑</span><b>Cliente en espera</b><p>Acércate al mostrador y llama al siguiente cliente.</p><button class="primary" id="llamarBtn" onclick="llamar()">📣 Llamar siguiente</button></div>';E.active=null;}
+function llamar(){if(E.i+1>=E.fila.length){resumen();return;}E.i++;E.c=E.fila[E.i];E.active=E.c;E.bolsa=[];E.hechas=new Set();E.cerrado=false;$("#turno").textContent="F-"+String(E.i+1).padStart(2,"0");$("#puntos").textContent=E.puntos;$("#cola").textContent=E.fila.length-E.i-1;renderCliente();pintarRepisa();pintarBolsa();E.player.x=550;E.player.y=515;if(E.reloj){clearInterval(E.timer);let t=90;E.timer=setInterval(()=>{t--;$("#horaJuego").textContent="09:"+String(Math.max(0,t)).padStart(2,"0");if(t<=0)resolver(null);},1000);}}
+function renderCliente(){const c=E.c;let receta="";if(c.receta){const f=new Date();f.setDate(f.getDate()-c.hace);receta='<div class="recipe"><header><b>Dr(a). M. Ficticio</b><br>Médico cirujano · Récipe de práctica</header><p>Paciente: '+c.receta.paciente+'<br>Fecha: '+f.toLocaleDateString("es-VE")+'</p><p class="hand">Rp/<br>'+c.receta.lineas.join("<br>")+'</p><footer>Firma: '+(c.receta.firma?"M. Ficticio":"______")+' · Sello: '+(c.receta.sello?"MPPS 00000":"______")+'</footer></div>';}
+$("#customerCard").innerHTML='<div class="customer-top"><span class="customer-face">'+c.cara+'</span><div><b>'+c.nombre+'</b><small>Cliente · Ticket F-'+String(E.i+1).padStart(2,"0")+'</small></div></div><div class="speech">'+c.dice+'</div>'+receta+'<div class="section-title"><b>Preguntas para el cliente</b><span id="preguntasHechas">0/'+c.preguntas.length+'</span></div><div class="question-list" id="preguntas"></div><div id="chat"></div>';
+c.preguntas.forEach(([q,r],k)=>{const b=document.createElement("button");b.className="question";b.textContent=q;b.onclick=()=>{E.hechas.add(k);b.disabled=true;$("#chat").insertAdjacentHTML("beforeend",'<div class="chat-line"><b>Tú:</b> '+q+'<br><b>'+c.nombre+':</b> '+r+'</div>');$("#preguntasHechas").textContent=E.hechas.size+"/"+c.preguntas.length;};$("#preguntas").append(b);});}
+function pintarRepisa(){$("#pestanas").innerHTML="";CATEGORIAS.forEach((n,i)=>{const b=document.createElement("button");b.textContent=n;b.className=i===E.cat?"activa":"";b.onclick=()=>{E.cat=i;$("#buscar").value="";pintarRepisa();};$("#pestanas").append(b);});const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");const q=norm($("#buscar").value.trim());const lista=PRODUCTOS.filter(p=>q?norm(p.nombre).includes(q):p.cat===E.cat);$("#estante").innerHTML="";lista.forEach(p=>{const d=document.createElement("div");d.className="product";d.innerHTML='<b>'+p.nombre+'</b><small>'+p.pres+'</small><span class="'+(p.rx?"rx":"free")+'">'+(p.rx?"REQUIERE RÉCIPE":"VENTA LIBRE")+'</span><button>Ver ficha / seleccionar</button>';d.querySelector("button").onclick=()=>{modal('<h3>'+p.nombre+'</h3><p><b>Presentación:</b> '+p.pres+'</p><p><b>Uso:</b> '+p.uso+'</p><p><b>Precauciones:</b> '+p.ojo+'</p>',[["Añadir a la bolsa",()=>{if(!E.bolsa.includes(p.id))E.bolsa.push(p.id);pintarBolsa();cerrar();}],["Cerrar",cerrar]]);};$("#estante").append(d);});}
+function pintarBolsa(){$("#bolsa").innerHTML="";$("#basketCount").textContent=E.bolsa.length;if(!E.bolsa.length)$("#bolsa").innerHTML='<span class="muted">Aún no has seleccionado productos.</span>';E.bolsa.forEach(id=>{const b=document.createElement("button");b.className="basket-chip";b.textContent=prod(id).nombre+" ×";b.onclick=()=>{E.bolsa=E.bolsa.filter(x=>x!==id);pintarBolsa();};$("#bolsa").append(b);});$("#entregar").disabled=!E.bolsa.length;}
+function modal(html,buttons){$("#modal").hidden=false;$("#modal .modal-sheet").innerHTML=html;buttons.forEach(([t,fn],i)=>{const b=document.createElement("button");b.textContent=t;if(i>0)b.className="alt";b.onclick=fn;$("#modal .modal-sheet").append(b);});}function cerrar(){$("#modal").hidden=true;}
+function evaluar(c,a){if(!a||![].concat(c.accion).includes(a))return false;if(a!=="entregar")return true;return E.bolsa.length===c.ok.length&&c.ok.every(g=>g.some(id=>E.bolsa.includes(id)));}
+function resolver(a){if(!E||E.cerrado)return;E.cerrado=true;clearInterval(E.timer);cerrar();const c=E.c,bien=evaluar(c,a),claves=c.preguntas.map((p,k)=>p[2]?k:-1).filter(k=>k>=0),entrevisto=claves.every(k=>E.hechas.has(k));E.max+=100+20+(c.consejo?50:0);const seguir=extra=>{let pts=(bien?100:0)+(bien&&entrevisto?20:0)+extra;E.puntos+=pts;if(bien)E.aciertos++;else E.errores.push(c);$("#puntos").textContent=E.puntos;modal('<h3>'+(!a?"⏰ Se acabó el tiempo":bien?"✓ ¡Bien atendido!":"Revisemos esta decisión")+'</h3><p><b>Lo correcto:</b> '+correcto(c)+'</p><p>'+c.explica+'</p>'+(!entrevisto?'<p>💡 Te faltó hacer alguna pregunta importante.</p>':'')+'<p><b>+'+pts+' puntos</b></p>',[[E.i+1<E.fila.length?"Siguiente cliente":"Ver resultados",()=>{cerrar();if(E.i+1<E.fila.length)esperar();else resumen();}]]);};if(bien&&c.consejo)modal('<h3>El cliente pregunta:</h3><p>'+c.consejo.q+'</p>',c.consejo.o.map((o,k)=>[o,()=>seguir(k===c.consejo.c?50:0)]));else seguir(0);}
+function correcto(c){const n={entregar:c.ok&&"entregar "+c.ok.map(g=>g.map(id=>prod(id).nombre).join(" o ")).join(" + "),rechazar:"no vender",referir:"referir al médico"};return [].concat(c.accion).map(a=>n[a]).join(", o ")+ ".";}
+function resumen(){clearInterval(E.timer);pantalla("final");$("#marcador").textContent=E.puntos+" de "+E.max+" puntos · "+E.aciertos+"/"+E.fila.length+" clientes bien atendidos";const old=Number(localStorage.getItem("farmatodoRecord")||0),best=Math.max(old,E.puntos);localStorage.setItem("farmatodoRecord",String(best));$("#recordFinal").textContent=E.puntos>old?"¡Nuevo récord personal!":"Récord personal: "+best+" puntos";$("#repaso").innerHTML=E.errores.length?"<h3>Casos para repasar</h3>"+E.errores.map(c=>'<article><b>'+c.cara+" "+c.nombre+":</b> «"+c.dice+'»<p>'+correcto(c)+" "+c.explica+"</p></article>").join(""):"<h3>¡Turno perfecto! 🎉</h3>";}
+function salir(){clearInterval(E&&E.timer);pantalla("inicio");}
+document.querySelectorAll("[data-move]").forEach(b=>{const dir=b.dataset.move;b.addEventListener("pointerdown",e=>{e.preventDefault();keys[{up:"w",down:"s",left:"a",right:"d"}[dir]]=true;});["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[{up:"w",down:"s",left:"a",right:"d"}[dir]]=false));});$("#accionMovil").addEventListener("click",interactuar);$("#mundo").addEventListener("click",e=>{if(!E)return;const r=world.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;E.player.x=x;E.player.y=y;});actualizarRecord();
