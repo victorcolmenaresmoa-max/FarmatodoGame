@@ -81,11 +81,19 @@ function iniciarMundo() {
   counter.receiveShadow = true;
   scene.add(counter);
 
-  // Estantes de fondo
+  // Estantes de fondo (detrás del mostrador)
+  const shelfPositions = [];
   for (let i = -2; i <= 2; i++) {
     const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 0.4), new THREE.MeshStandardMaterial({ color: 0x34495e }));
-    shelf.position.set(i * 2.2, 1.1, -5);
+    shelf.position.set(i * 2.2, 1.1, -4.5);
     scene.add(shelf);
+    shelfPositions.push(shelf.position.clone());
+    // Cajas de medicamentos
+    for (let j = 0; j < 4; j++) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, 0.2), new THREE.MeshStandardMaterial({ color: [0xe74c3c, 0x3498db, 0x2ecc71, 0xf39c12][j % 4] }));
+      box.position.set(i * 2.2 - 0.6 + j * 0.4, 1.4 + (j % 2) * 0.35, -4.3);
+      scene.add(box);
+    }
   }
 
   // Farmacéutico (visto de espaldas / lado)
@@ -159,10 +167,10 @@ function animate() {
 function animatePerson(p, t, isPlayer) {
   const ud = p.userData;
   const swing = Math.sin(t * 6 + ud.phase) * (ud.walking ? 0.6 : 0.08);
-  ud.limbs[0].rotation.x = swing;
-  ud.limbs[1].rotation.x = -swing * 0.7;
-  ud.limbs[2].rotation.x = -swing;
-  ud.limbs[3].rotation.x = swing * 0.7;
+  ud.limbs[0].rotation.x = swing;       // arm L
+  ud.limbs[1].rotation.x = -swing * 0.7; // leg L
+  ud.limbs[2].rotation.x = -swing;      // arm R
+  ud.limbs[3].rotation.x = swing * 0.7;  // leg R
   if (ud.talking) {
     ud.limbs[0].rotation.x = -0.8 + Math.sin(t * 8) * 0.15;
   }
@@ -187,6 +195,7 @@ function siguienteCliente() {
   customerMesh.userData.walking = true;
   scene.add(customerMesh);
 
+  // Camina hasta el mostrador
   let steps = 0;
   const walk = setInterval(() => {
     steps++;
@@ -218,7 +227,7 @@ function pintarProductos() {
   PRODUCTOS.filter(p => p.cat === E.cat).forEach(p => {
     const d = document.createElement("div");
     d.className = "product" + (E.bolsa.includes(p.id) ? " selected" : "");
-    d.innerHTML = `<b>${p.nombre}</b><br><small>${p.pres}</small>`;
+    d.innerHTML = `<b>${p.nombre}</b><br><small>${p.pres}</small><br><small>Bs ${p.precio.toLocaleString("es-VE")}</small>`;
     d.onclick = () => toggleProducto(p.id);
     products.appendChild(d);
   });
@@ -237,10 +246,53 @@ function actualizarBolsa() {
   if (!E.bolsa.length) {
     b.textContent = "Selecciona productos";
     $("#btnEntregar").disabled = true;
+    $("#btnBuscar").disabled = true;
   } else {
-    b.textContent = "Bolsa: " + E.bolsa.map(id => prod(id).nombre.split(" ")[0]).join(", ");
-    $("#btnEntregar").disabled = false;
+    const total = E.bolsa.reduce((s, id) => s + (prod(id).precio || 0), 0);
+    b.textContent = "Bolsa: " + E.bolsa.map(id => prod(id).nombre.split(" ")[0]).join(", ") + " · Total: Bs " + total.toLocaleString("es-VE");
+    $("#btnEntregar").disabled = true;
+    $("#btnBuscar").disabled = false;
   }
+}
+
+function irABuscar() {
+  if (!E.bolsa.length) return;
+  $("#btnBuscar").disabled = true;
+  pharmacistMesh.userData.walking = true;
+  // Mover hacia el estante
+  const targetZ = -2.8;
+  const move = setInterval(() => {
+    pharmacistMesh.position.z -= 0.06;
+    if (pharmacistMesh.position.z <= targetZ) {
+      pharmacistMesh.position.z = targetZ;
+      clearInterval(move);
+      // Animación de agarrar
+      setTimeout(() => {
+        pharmacistMesh.userData.walking = false;
+        // Volver al mostrador
+        const back = setInterval(() => {
+          pharmacistMesh.position.z += 0.06;
+          if (pharmacistMesh.position.z >= 2.0) {
+            pharmacistMesh.position.z = 2.0;
+            clearInterval(back);
+            mostrarCobro();
+          }
+        }, 40);
+      }, 800);
+    }
+  }, 40);
+}
+
+function mostrarCobro() {
+  const total = E.bolsa.reduce((s, id) => s + (prod(id).precio || 0), 0);
+  const modal = $("#modal");
+  modal.innerHTML = `<div class="modal-box"><h3>Cobrar</h3><p>Total a cobrar: <b>Bs ${total.toLocaleString("es-VE")}</b></p><button class="btn primary" onclick="cobrar(${total})">Cobrar y entregar</button><button class="btn" onclick="$('#modal').hidden=true">Cancelar</button></div>`;
+  modal.hidden = false;
+}
+
+function cobrar(total) {
+  $("#modal").hidden = true;
+  resolver("entregar");
 }
 
 function preguntar() {
@@ -320,5 +372,8 @@ function salir() {
   }
 }
 
+// Init
 actualizarRecord();
-window.addEventListener("load", () => {});
+window.addEventListener("load", () => {
+  // Forzar orientación o aviso ya está en CSS
+});
