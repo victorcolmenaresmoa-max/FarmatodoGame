@@ -1,74 +1,324 @@
-// Farmacia 3D: escena explorable, personajes articulados, inventario físico y atención.
-const $=s=>document.querySelector(s),prod=id=>PRODUCTOS.find(p=>p.id===id);
-const mezclar=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
-let E,scene,camera,renderer,clock,player,customers=[],shelfMeshes=[],productMeshes=[],raycaster,mouse,keys={},animationId,activeProduct=null;
-const categories=CATEGORIAS;
-const CAT_COLORS=[0x3c9d8c,0x568bc2,0xd29a43,0x5c9db2,0x73945b,0x6384b8,0x9875ae,0xb47d78];
-const shelfSpots=[[-7,-4],[-3.5,-4],[0,-4],[3.5,-4],[7,-4],[-5,-.2],[-1.7,-.2],[1.7,-.2]];
-function pantalla(id){document.querySelectorAll(".pantalla").forEach(p=>p.hidden=p.id!==id);window.scrollTo(0,0);if(id==="inicio")actualizarRecord();if(id==="juego")requestAnimationFrame(()=>{resize3d();});}
-function actualizarRecord(){const n=Number(localStorage.getItem("farmatodoRecord")||0);$("#recordInicio").textContent="Tu mejor puntuación: "+(n?n+" puntos":"—");}
-function empezar(total,reloj){clearInterval(E&&E.timer);if(animationId)cancelAnimationFrame(animationId);E={fila:mezclar(CASOS).slice(0,total),i:-1,puntos:0,max:0,aciertos:0,errores:[],reloj,bolsa:[],cat:0,playerPos:{x:0,z:6},active:null,hechas:new Set(),cerrado:false};pantalla("juego");iniciarMundo();esperar();}
-function mat(color,rough=.75,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});}
-function box(w,h,d,m,x,y,z,cast=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;scene.add(o);return o;}
-function textTexture(txt,bg="#ffffff",fg="#173449",size=48){const cv=document.createElement("canvas");cv.width=512;cv.height=128;const g=cv.getContext("2d");g.fillStyle=bg;g.fillRect(0,0,512,128);g.fillStyle=fg;g.font="bold "+size+"px Arial";g.textAlign="center";g.textBaseline="middle";let s=txt;while(g.measureText(s).width>470&&size>18){size-=2;g.font="bold "+size+"px Arial";}g.fillText(s,256,64);const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;return tx;}
-function labelPlane(txt,x,y,z,w=1.1,h=.28,bg="#ffffff",fg="#173449"){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:textTexture(txt,bg,fg),transparent:false,side:THREE.DoubleSide}));m.position.set(x,y,z);scene.add(m);return m;}
-function buildPerson(isPlayer=false,index=0){const root=new THREE.Group();const skin=[0xb77b59,0xd9a27d,0x8b5b45,0xe0b48e][index%4],shirt=isPlayer?0xf2f7fa:[0x287e9e,0xd36d8c,0x4d876d,0xc18a49][index%4];const body=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.55,4,8),mat(shirt));body.position.y=1.12;body.castShadow=true;root.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),mat(skin));head.position.y=1.72;head.castShadow=true;root.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,14,8,0,Math.PI*2,0,Math.PI*.48),mat(0x49382f));hair.position.y=1.82;root.add(hair);
-const limbs=[];for(let side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.3,1.36,0);const a=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.43,3,6),mat(isPlayer?0xf2f7fa:shirt));a.position.y=-.25;arm.add(a);root.add(arm);limbs.push(arm);const leg=new THREE.Group();leg.position.set(side*.13,.72,0);const l=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.42,3,6),mat(0x344a5c));l.position.y=-.25;leg.add(l);root.add(leg);limbs.push(leg);}
-const shadow=new THREE.Mesh(new THREE.CircleGeometry(.35,24),new THREE.MeshBasicMaterial({color:0x173449,transparent:true,opacity:.18}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.015;root.add(shadow);root.userData={limbs,isPlayer,phase:index,reach:0};scene.add(root);return root;}
-function buildRoom(){shelfMeshes=[];productMeshes=[];scene=new THREE.Scene();scene.background=new THREE.Color(0xc9dfe2);scene.fog=new THREE.Fog(0xc9dfe2,22,42);scene.add(new THREE.HemisphereLight(0xeaf7ff,0x8b9c94,2.1));const sun=new THREE.DirectionalLight(0xfff4df,2.2);sun.position.set(-7,13,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-16;sun.shadow.camera.right=16;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;scene.add(sun);
-const floor=box(22,.25,19,mat(0xd9e0dc),0,-.14,0,false);floor.receiveShadow=true;const tile=mat(0xe8eeeb);for(let x=-10;x<=10;x+=2)for(let z=-8;z<=8;z+=2){const t=new THREE.Mesh(new THREE.BoxGeometry(1.96,.012,1.96),tile);t.position.set(x,.002,z);t.receiveShadow=true;scene.add(t);}
-box(22,5,.25,mat(0xe9f0ed),0,2.4,-9.5);box(.25,5,19,mat(0xe2eceb),-11,2.4,0);box(.25,5,19,mat(0xe2eceb),11,2.4,0);
-for(let x=-9;x<=9;x+=3){const win=box(2.25,2,.06,mat(0x9bd0df,.25),x,3.2,-9.34,false);box(2.28,.08,.08,mat(0xffffff),x,3.2,-9.25,false);box(.07,2.05,.08,mat(0xffffff),x,3.2,-9.25,false);}
-box(4,.8,.16,mat(0x087e77),0,4.5,-9.25);labelPlane("FARMACIA",0,4.52,-9.15,3.7,.58,"#087e77","#ffffff");
-for(let x=-7;x<=7;x+=3.5){const lamp=new THREE.PointLight(0xfff5dc,35,10);lamp.position.set(x,4.6,0);scene.add(lamp);const shade=new THREE.Mesh(new THREE.BoxGeometry(1.5,.07,.5),mat(0xffffff));shade.position.set(x,4.8,0);scene.add(shade);}
-buildCounter();buildShelves();}
-function buildCounter(){box(5.2,1.05,.85,mat(0x839ba1),0,.55,3.15);box(5.3,.12,.95,mat(0xf8fbfa),0,1.12,3.15);box(.8,.5,.06,mat(0x183d53),-.6,1.45,2.7);labelPlane("ATENCIÓN",0,1.48,3.65,1.2,.3,"#087e77","#ffffff");}
-function buildShelves(){
-  PRODUCTOS.forEach(p=>{
-    const cat=p.cat,spot=shelfSpots[cat],idx=PRODUCTOS.filter(q=>q.cat===cat).findIndex(q=>q.id===p.id);
-    let rackEntry=shelfMeshes.find(s=>s.cat===cat);
-    if(!rackEntry){
-      const rack=new THREE.Group();rack.position.set(spot[0],0,spot[1]);scene.add(rack);
-      [.65,1.45,2.25].forEach(y=>{const plank=new THREE.Mesh(new THREE.BoxGeometry(2.7,.09,1.1),mat(0xf5f7f5));plank.position.set(0,y,0);rack.add(plank);});
-      [-1.3,1.3].forEach(x=>{const post=new THREE.Mesh(new THREE.BoxGeometry(.1,2.65,.1),mat(0x849ba1));post.position.set(x,1.3,0);rack.add(post);});
-      const signMaterial=new THREE.MeshBasicMaterial({map:textTexture(categories[cat].toUpperCase(),"#087e77","#ffffff",36),side:THREE.DoubleSide});
-      const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.5,.42),signMaterial);sign.position.set(0,2.85,.57);rack.add(sign);
-      rackEntry={cat,spot,rack};shelfMeshes.push(rackEntry);
+// Turno en la Farmacia — versión móvil 3D (vista de mostrador)
+const $ = s => document.querySelector(s);
+const prod = id => PRODUCTOS.find(p => p.id === id);
+
+let E, scene, camera, renderer, clock, customerMesh, pharmacistMesh, animId;
+let progress = JSON.parse(localStorage.getItem("farmatodoProgress") || '{"best":0,"served":0}');
+
+function saveProgress() {
+  localStorage.setItem("farmatodoProgress", JSON.stringify(progress));
+}
+
+function pantalla(id) {
+  document.querySelectorAll(".pantalla").forEach(p => p.hidden = p.id !== id);
+  if (id === "inicio") actualizarRecord();
+}
+
+function actualizarRecord() {
+  $("#recordInicio").textContent = "Mejor puntuación: " + (progress.best || "—");
+}
+
+function empezar(total, reloj) {
+  clearInterval(E?.timer);
+  if (animId) cancelAnimationFrame(animId);
+  E = {
+    fila: mezclar([...CASOS]).slice(0, total),
+    i: -1,
+    puntos: 0,
+    aciertos: 0,
+    errores: [],
+    reloj,
+    bolsa: [],
+    cat: 0,
+    preguntasHechas: new Set()
+  };
+  pantalla("juego");
+  iniciarMundo();
+  siguienteCliente();
+}
+
+function mezclar(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function iniciarMundo() {
+  const container = $("#mundo");
+  container.innerHTML = "";
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.Fog(0x87ceeb, 12, 28);
+
+  camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.set(0, 1.6, 3.2);
+  camera.lookAt(0, 1.2, -1.5);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  container.appendChild(renderer.domElement);
+
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
+  scene.add(hemi);
+  const dir = new THREE.DirectionalLight(0xfff5e0, 1.4);
+  dir.position.set(3, 8, 5);
+  dir.castShadow = true;
+  scene.add(dir);
+
+  // Suelo y mostrador
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xd0d8e0 }));
+  floor.position.y = -0.1;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(6, 1.1, 1.2), new THREE.MeshStandardMaterial({ color: 0x2c3e50 }));
+  counter.position.set(0, 0.55, 0.6);
+  counter.castShadow = true;
+  counter.receiveShadow = true;
+  scene.add(counter);
+
+  // Estantes de fondo
+  for (let i = -2; i <= 2; i++) {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 0.4), new THREE.MeshStandardMaterial({ color: 0x34495e }));
+    shelf.position.set(i * 2.2, 1.1, -5);
+    scene.add(shelf);
+  }
+
+  // Farmacéutico (visto de espaldas / lado)
+  pharmacistMesh = buildPerson(true, 0);
+  pharmacistMesh.position.set(0.4, 0, 2.0);
+  pharmacistMesh.rotation.y = Math.PI;
+  scene.add(pharmacistMesh);
+
+  clock = new THREE.Clock();
+  animate();
+  window.addEventListener("resize", onResize);
+}
+
+function onResize() {
+  const c = $("#mundo");
+  if (!c || !camera) return;
+  camera.aspect = c.clientWidth / c.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(c.clientWidth, c.clientHeight);
+}
+
+function buildPerson(isPlayer, index) {
+  const g = new THREE.Group();
+  const skin = [0xc68642, 0x8d5524, 0xe0ac69, 0x5c3317][index % 4];
+  const shirt = isPlayer ? 0xecf0f1 : [0x3498db, 0xe74c3c, 0x2ecc71, 0xf39c12][index % 4];
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.5, 4, 8), new THREE.MeshStandardMaterial({ color: shirt }));
+  body.position.y = 1.05;
+  body.castShadow = true;
+  g.add(body);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshStandardMaterial({ color: skin }));
+  head.position.y = 1.62;
+  head.castShadow = true;
+  g.add(head);
+
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0x2c3e50 }));
+  hair.position.y = 1.72;
+  g.add(hair);
+
+  const limbs = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.28, 1.28, 0);
+    const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.38, 3, 6), new THREE.MeshStandardMaterial({ color: shirt }));
+    a.position.y = -0.22;
+    arm.add(a);
+    g.add(arm);
+    limbs.push(arm);
+
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.12, 0.65, 0);
+    const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.38, 3, 6), new THREE.MeshStandardMaterial({ color: 0x2c3e50 }));
+    l.position.y = -0.22;
+    leg.add(l);
+    g.add(leg);
+    limbs.push(leg);
+  }
+  g.userData = { limbs, isPlayer, phase: Math.random() * 10, walking: false, talking: false };
+  return g;
+}
+
+function animate() {
+  animId = requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  if (pharmacistMesh) animatePerson(pharmacistMesh, t, true);
+  if (customerMesh) animatePerson(customerMesh, t, false);
+  renderer.render(scene, camera);
+}
+
+function animatePerson(p, t, isPlayer) {
+  const ud = p.userData;
+  const swing = Math.sin(t * 6 + ud.phase) * (ud.walking ? 0.6 : 0.08);
+  ud.limbs[0].rotation.x = swing;
+  ud.limbs[1].rotation.x = -swing * 0.7;
+  ud.limbs[2].rotation.x = -swing;
+  ud.limbs[3].rotation.x = swing * 0.7;
+  if (ud.talking) {
+    ud.limbs[0].rotation.x = -0.8 + Math.sin(t * 8) * 0.15;
+  }
+}
+
+function siguienteCliente() {
+  E.i++;
+  E.bolsa = [];
+  E.preguntasHechas = new Set();
+  if (E.i >= E.fila.length) return fin();
+  const caso = E.fila[E.i];
+  $("#turno").textContent = E.i + 1;
+  $("#cola").textContent = E.fila.length - E.i - 1;
+  $("#nombreCliente").textContent = caso.nombre;
+  $("#diceCliente").textContent = caso.dice;
+  $("#avatar").textContent = caso.cara || "🙂";
+  $("#speech").hidden = false;
+
+  if (customerMesh) scene.remove(customerMesh);
+  customerMesh = buildPerson(false, E.i);
+  customerMesh.position.set(-3, 0, -1.2);
+  customerMesh.userData.walking = true;
+  scene.add(customerMesh);
+
+  let steps = 0;
+  const walk = setInterval(() => {
+    steps++;
+    customerMesh.position.x += 0.08;
+    if (customerMesh.position.x >= 0) {
+      customerMesh.position.x = 0;
+      customerMesh.userData.walking = false;
+      customerMesh.userData.talking = true;
+      clearInterval(walk);
     }
-    const rack=rackEntry.rack,row=Math.floor(idx/2),level=row%3,depth=Math.floor(row/3),pack=new THREE.Group();
-    const bottle=/jarabe|suspensión|spray|frasco|solución/i.test(p.pres);
-    if(bottle){const body=new THREE.Mesh(new THREE.CylinderGeometry(.17,.19,.52,16),mat(0xeaf6ef,.25));body.position.y=.28;pack.add(body);const cap=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.1,12),mat(0x245b70));cap.position.y=.6;pack.add(cap);}
-    else{const body=new THREE.Mesh(new THREE.BoxGeometry(.42,.58,.3),mat(CAT_COLORS[cat]));body.position.y=.3;pack.add(body);const front=new THREE.Mesh(new THREE.PlaneGeometry(.37,.48),new THREE.MeshBasicMaterial({map:textTexture(p.nombre,"#ffffff","#173449",26)}));front.position.set(0,.3,.156);pack.add(front);}
-    pack.position.set((idx%4)*.56-.84,.72+level*.8,depth*.08-.25);pack.userData.productId=p.id;rack.add(pack);productMeshes.push({id:p.id,mesh:pack,home:pack.position.clone(),taken:false});
+  }, 40);
+
+  pintarProductos();
+  actualizarBolsa();
+}
+
+function pintarProductos() {
+  const tabs = $("#tabs");
+  const products = $("#products");
+  tabs.innerHTML = "";
+  products.innerHTML = "";
+  CATEGORIAS.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.textContent = c.split(" ")[0];
+    b.onclick = () => { E.cat = i; pintarProductos(); };
+    if (i === E.cat) b.classList.add("active");
+    tabs.appendChild(b);
+  });
+  PRODUCTOS.filter(p => p.cat === E.cat).forEach(p => {
+    const d = document.createElement("div");
+    d.className = "product" + (E.bolsa.includes(p.id) ? " selected" : "");
+    d.innerHTML = `<b>${p.nombre}</b><br><small>${p.pres}</small>`;
+    d.onclick = () => toggleProducto(p.id);
+    products.appendChild(d);
   });
 }
-function iniciarMundo(){const host=$("#mundo");if(renderer){renderer.dispose();renderer.forceContextLoss();}host.innerHTML="";renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);camera=new THREE.PerspectiveCamera(54,1,.1,100);clock=new THREE.Clock();raycaster=new THREE.Raycaster();mouse=new THREE.Vector2();buildRoom();player=buildPerson(true);player.position.set(0,0,1.3);customers=[];for(let i=0;i<4;i++){const p=buildPerson(false,i);p.position.set(-7+i*4.5,0,6.2+i%2*.4);customers.push({mesh:p,home:p.position.clone(),target:null,phase:i});}resize3d();window.addEventListener("resize",resize3d);renderer.domElement.addEventListener("pointerdown",sceneClick);animate3d();window.addEventListener("keydown",tecla);window.addEventListener("keyup",soltar);window.addEventListener("pointerup",()=>{Object.keys(keys).forEach(k=>keys[k]=false);});$("#stockCount").textContent=PRODUCTOS.length+" referencias";pintarRepisa();}
-function resize3d(){if(!renderer)return;const r=$("#mundo").getBoundingClientRect();if(!r.width||!r.height)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.fov=r.width<600?66:54;camera.updateProjectionMatrix();}
-function tecla(e){if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==="e"||e.key==="Enter")interactuar();}
-function soltar(e){keys[e.key.toLowerCase()]=false;}
-function animate3d(){if(!E||$("#juego").hidden)return;animationId=requestAnimationFrame(animate3d);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;movePlayer(dt,t);animatePeople(dt,t);camera.position.lerp(new THREE.Vector3(player.position.x,player.position.y+7,player.position.z+10),.07);camera.lookAt(player.position.x,1,player.position.z-1.4);renderer.render(scene,camera);updateProximity();}
-function bloqueado(x,z){const r=.38;const rects=[{x:0,z:3.15,w:5.35,d:1.05}];shelfMeshes.forEach(s=>rects.push({x:s.spot[0],z:s.spot[1],w:2.9,d:1.45}));for(const o of rects){if(Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)return true;}if(Math.abs(x)>10.2||z<-8.5||z>8.6)return true;for(const c of customers){if(Math.hypot(x-c.mesh.position.x,z-c.mesh.position.z)<.82)return true;}return false;}
-function movePlayer(dt,t){let x=0,z=0;if(keys.w||keys.arrowup)z-=1;if(keys.s||keys.arrowdown)z+=1;if(keys.a||keys.arrowleft)x-=1;if(keys.d||keys.arrowright)x+=1;const moving=!!(x||z);if(moving){const l=Math.hypot(x,z);x/=l;z/=l;const nx=player.position.x+x*3.2*dt,nz=player.position.z+z*3.2*dt;if(!bloqueado(nx,player.position.z))player.position.x=nx;if(!bloqueado(player.position.x,nz))player.position.z=nz;player.rotation.y=Math.atan2(x,z);player.userData.limbs[0].rotation.x=Math.sin(t*11)*.75;player.userData.limbs[1].rotation.x=-Math.sin(t*11)*.75;player.userData.limbs[2].rotation.x=-Math.sin(t*11)*.8;player.userData.limbs[3].rotation.x=Math.sin(t*11)*.8;}else{player.userData.limbs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));}if(player.userData.reach>0){player.userData.reach=Math.max(0,player.userData.reach-dt*1.8);player.userData.limbs[0].rotation.x=-player.userData.reach*2.3;}}
-function animatePeople(dt,t){customers.forEach((c,i)=>{if(c.target){const dx=c.target.x-c.mesh.position.x,dz=c.target.z-c.mesh.position.z,d=Math.hypot(dx,dz);if(d>.12){const nx=c.mesh.position.x+dx/d*1.2*dt,nz=c.mesh.position.z+dz/d*1.2*dt;c.mesh.position.x=nx;c.mesh.position.z=nz;c.mesh.rotation.y=Math.atan2(dx,dz);c.mesh.userData.limbs[0].rotation.x=Math.sin(t*8+i)*.6;c.mesh.userData.limbs[1].rotation.x=-Math.sin(t*8+i)*.6;}else{c.target=null;c.mesh.userData.limbs.forEach(l=>l.rotation.x=0);}}else{c.mesh.position.y=Math.sin(t*2+i)*.025;}});}
-function closestShelf(){let best=null,d=99;for(const s of shelfMeshes){const x=s.rack.position.x,z=s.rack.position.z,dist=Math.hypot(player.position.x-x,player.position.z-z);if(dist<d){d=dist;best={type:"shelf",cat:s.cat,dist,label:categories[s.cat]};}}return d<2.9?best:null;}
-function updateProximity(){const s=closestShelf(),tag=$("#interactionTag");if(s){tag.hidden=false;tag.textContent="E · Explorar "+s.label;document.querySelectorAll(".product").forEach(el=>el.classList.toggle("nearby",PRODUCTOS.some(p=>p.cat===s.cat&&el.dataset.id===p.id)));}else{tag.hidden=true;document.querySelectorAll(".product").forEach(el=>el.classList.remove("nearby"));}}
-function interactuar(){if(!E)return;const s=closestShelf();if(s){abrirEstante(s.cat);return;}if(Math.abs(player.position.z-1.9)<2.3&&Math.abs(player.position.x)<3.3){$("#customerCard").scrollIntoView({behavior:"smooth",block:"nearest"});$("#worldHint").textContent="Estás en el mostrador. Atiende al cliente y entrega los productos.";return;}$("#worldHint").textContent="Acércate a un estante para abrir sus medicamentos o al mostrador para atender.";}
-function sceneClick(e){const rect=renderer.domElement.getBoundingClientRect();mouse.x=((e.clientX-rect.left)/rect.width)*2-1;mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(mouse,camera);const hits=raycaster.intersectObjects(shelfMeshes.map(s=>s.rack),true);if(hits.length){let rack=hits[0].object;while(rack.parent&&!shelfMeshes.some(s=>s.rack===rack))rack=rack.parent;const found=shelfMeshes.find(s=>s.rack===rack);if(found)abrirEstante(found.cat);}}
-function animatePick(id){player.userData.reach=1;const item=productMeshes.find(p=>p.id===id&&!p.taken);if(item){item.taken=true;const world=new THREE.Vector3();item.mesh.getWorldPosition(world);const original=item.mesh.position.clone();const parent=item.mesh.parent;parent.remove(item.mesh);scene.add(item.mesh);item.mesh.position.copy(world);const start=item.mesh.position.clone();const end=new THREE.Vector3(player.position.x,1.4,player.position.z);let t=0;const fly=()=>{t+=.07;item.mesh.position.lerpVectors(start,end,Math.min(t,1));item.mesh.scale.setScalar(1-Math.min(t,1)*.55);if(t<1)requestAnimationFrame(fly);else{scene.remove(item.mesh);item.mesh.scale.setScalar(1);item.taken=true;}};fly();}}
-function llamar(){if(E.i+1>=E.fila.length){resumen();return;}E.i++;E.c=E.fila[E.i];E.active=E.c;E.bolsa=[];E.hechas=new Set();E.cerrado=false;$("#turno").textContent="F-"+String(E.i+1).padStart(2,"0");$("#puntos").textContent=E.puntos;$("#cola").textContent=E.fila.length-E.i-1;renderCliente();pintarRepisa();pintarBolsa();const npc=customers[E.i%customers.length];npc.target={x:(E.i%2?1.1:-1.1),z:5.15};if(E.reloj){clearInterval(E.timer);let t=90;E.timer=setInterval(()=>{t--;$("#horaJuego").textContent="09:"+String(Math.max(0,t)).padStart(2,"0");if(t<=0)resolver(null);},1000);}}
-function esperar(){if(!E)return;$("#turno").textContent="—";$("#cola").textContent=E.fila.length-E.i-1;$("#llamarBtn").disabled=E.i+1>=E.fila.length;$("#llamarBtn").textContent=E.i+1>=E.fila.length?"Turno finalizado":"📣 Llamar siguiente";$("#customerCard").innerHTML='<div class="empty-customer"><span>🧑‍🤝‍🧑</span><b>Clientes en sala</b><p>Elige llamar al siguiente cliente para iniciar la atención.</p><button class="primary" id="llamarBtn" onclick="llamar()">📣 Llamar siguiente</button></div>';const bubble=$("#dialogoCliente");if(bubble)bubble.hidden=true;E.active=null;}
-function renderCliente(){const c=E.c;let receta="";if(c.receta){const f=new Date();f.setDate(f.getDate()-c.hace);receta='<div class="recipe"><header><b>Dr(a). M. Ficticio</b><br>Médico cirujano · Récipe de práctica</header><p>Paciente: '+c.receta.paciente+'<br>Fecha: '+f.toLocaleDateString("es-VE")+'</p><p class="hand">Rp/<br>'+c.receta.lineas.join("<br>")+'</p><footer>Firma: '+(c.receta.firma?"M. Ficticio":"______")+' · Sello: '+(c.receta.sello?"MPPS 00000":"______")+'</footer></div>';}
-$("#customerCard").innerHTML='<div class="customer-top"><span class="customer-face">'+c.cara+'</span><div><b>'+c.nombre+'</b><small>Cliente · Ticket F-'+String(E.i+1).padStart(2,"0")+'</small></div></div><div class="speech">'+c.dice+'</div>'+receta+'<div class="section-title"><b>Preguntas para el cliente</b><span id="preguntasHechas">0/'+c.preguntas.length+'</span></div><div class="question-list" id="preguntas"></div><div id="chat"></div>';
-const bubble=$("#dialogoCliente");if(bubble){bubble.hidden=false;bubble.querySelector(".dialogue-avatar").textContent=c.cara;bubble.querySelector(".dialogue-name").textContent=c.nombre;bubble.querySelector(".dialogue-text").textContent=c.dice;}
-c.preguntas.forEach(([q,r],k)=>{const b=document.createElement("button");b.className="question";b.textContent=q;b.onclick=()=>{E.hechas.add(k);b.disabled=true;const line='<div class="chat-line"><b>Tú:</b> '+q+'<br><b>'+c.nombre+':</b> '+r+'</div>';$("#chat").insertAdjacentHTML("beforeend",line);if(bubble){bubble.querySelector(".dialogue-text").textContent=r;bubble.classList.add("answer");setTimeout(()=>{if(bubble&&!bubble.hidden){bubble.querySelector(".dialogue-text").textContent=c.dice;bubble.classList.remove("answer");}},2600);}$("#preguntasHechas").textContent=E.hechas.size+"/"+c.preguntas.length;};$("#preguntas").append(b);});}
-function pintarRepisa(){if(!E)return;$("#pestanas").innerHTML="";CATEGORIAS.forEach((n,i)=>{const b=document.createElement("button");b.textContent=n;b.className=i===E.cat?"activa":"";b.onclick=()=>{E.cat=i;$("#buscar").value="";pintarRepisa();};$("#pestanas").append(b);});const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");const q=norm($("#buscar").value.trim());const lista=PRODUCTOS.filter(p=>q?norm(p.nombre).includes(q):p.cat===E.cat);$("#estante").innerHTML="";lista.forEach(p=>{const d=document.createElement("div");d.className="product";d.dataset.id=p.id;d.innerHTML='<b>'+p.nombre+'</b><small>'+p.pres+'</small><span class="'+(p.rx?"rx":"free")+'">'+(p.rx?"REQUIERE RÉCIPE":"VENTA LIBRE")+'</span><button>Ver producto</button>';d.querySelector("button").onclick=()=>verProducto(p);$("#estante").append(d);});}
-function abrirEstante(cat){E.cat=cat;$("#buscar").value="";pintarRepisa();const lista=PRODUCTOS.filter(p=>p.cat===cat);const content='<div class="shelf-modal-head"><span>ESTANTE · '+categories[cat]+'</span><h3>Medicamentos disponibles</h3><p>Toca un producto para revisar su información y recogerlo.</p></div><div class="shelf-modal-list">'+lista.map(p=>'<button class="shelf-product" data-product="'+p.id+'"><b>'+p.nombre+'</b><small>'+p.pres+' · '+(p.rx?"Récipe requerido":"Venta libre")+'</small><span>Ver y recoger ›</span></button>').join("")+'</div>';modal(content,[["Cerrar",cerrar]]);$("#modal .modal-sheet").querySelectorAll("[data-product]").forEach(b=>b.addEventListener("click",()=>verProducto(prod(b.dataset.product))));$("#worldHint").textContent="Estante abierto: "+categories[cat]+". Selecciona el medicamento que necesitas.";}
-function verProducto(p){modal('<h3>'+p.nombre+'</h3><p><b>Presentación:</b> '+p.pres+'</p><p><b>Dispensación:</b> '+(p.rx?"Requiere récipe":"Venta libre")+'</p><p><b>Uso:</b> '+p.uso+'</p><p><b>Precauciones:</b> '+p.ojo+'</p>',[["Recoger medicamento",()=>{if(!E.bolsa.includes(p.id)){animatePick(p.id);E.bolsa.push(p.id);}pintarBolsa();abrirEstante(p.cat);} ],["Volver al estante",()=>abrirEstante(p.cat)]]);}
-function pintarBolsa(){$("#bolsa").innerHTML="";$("#basketCount").textContent=E.bolsa.length;if(!E.bolsa.length)$("#bolsa").innerHTML='<span class="muted">Aún no has seleccionado productos.</span>';E.bolsa.forEach(id=>{const b=document.createElement("button");b.className="basket-chip";b.textContent=prod(id).nombre+" ×";b.onclick=()=>{E.bolsa=E.bolsa.filter(x=>x!==id);pintarBolsa();};$("#bolsa").append(b);});$("#entregar").disabled=!E.bolsa.length;}
-function modal(html,buttons){$("#modal").hidden=false;$("#modal .modal-sheet").innerHTML=html;buttons.forEach(([t,fn],i)=>{const b=document.createElement("button");b.textContent=t;if(i>0)b.className="alt";b.onclick=fn;$("#modal .modal-sheet").append(b);});}function cerrar(){$("#modal").hidden=true;}
-function evaluar(c,a){if(!a||![].concat(c.accion).includes(a))return false;if(a!=="entregar")return true;return E.bolsa.length===c.ok.length&&c.ok.every(g=>g.some(id=>E.bolsa.includes(id)));}
-function resolver(a){if(!E||E.cerrado)return;E.cerrado=true;clearInterval(E.timer);cerrar();const c=E.c,bien=evaluar(c,a),claves=c.preguntas.map((p,k)=>p[2]?k:-1).filter(k=>k>=0),entrevisto=claves.every(k=>E.hechas.has(k));E.max+=100+20+(c.consejo?50:0);const seguir=extra=>{let pts=(bien?100:0)+(bien&&entrevisto?20:0)+extra;E.puntos+=pts;if(bien)E.aciertos++;else E.errores.push(c);$("#puntos").textContent=E.puntos;modal('<h3>'+(!a?"⏰ Se acabó el tiempo":bien?"✓ ¡Bien atendido!":"Revisemos esta decisión")+'</h3><p><b>Lo correcto:</b> '+correcto(c)+'</p><p>'+c.explica+'</p>'+(!entrevisto?'<p>💡 Te faltó hacer alguna pregunta importante.</p>':'')+'<p><b>+'+pts+' puntos</b></p>',[[E.i+1<E.fila.length?"Siguiente cliente":"Ver resultados",()=>{cerrar();if(E.i+1<E.fila.length)esperar();else resumen();}]]);};if(bien&&c.consejo)modal('<h3>El cliente pregunta:</h3><p>'+c.consejo.q+'</p>',c.consejo.o.map((o,k)=>[o,()=>seguir(k===c.consejo.c?50:0)]));else seguir(0);}
-function correcto(c){const n={entregar:c.ok&&"entregar "+c.ok.map(g=>g.map(id=>prod(id).nombre).join(" o ")).join(" + "),rechazar:"no vender",referir:"referir al médico"};return [].concat(c.accion).map(a=>n[a]).join(", o ")+ ".";}
-function resumen(){clearInterval(E.timer);pantalla("final");$("#marcador").textContent=E.puntos+" de "+E.max+" puntos · "+E.aciertos+"/"+E.fila.length+" clientes bien atendidos";const old=Number(localStorage.getItem("farmatodoRecord")||0),best=Math.max(old,E.puntos);localStorage.setItem("farmatodoRecord",String(best));$("#recordFinal").textContent=E.puntos>old?"¡Nuevo récord personal!":"Récord personal: "+best+" puntos";$("#repaso").innerHTML=E.errores.length?"<h3>Casos para repasar</h3>"+E.errores.map(c=>'<article><b>'+c.cara+" "+c.nombre+":</b> «"+c.dice+'»<p>'+correcto(c)+" "+c.explica+"</p></article>").join(""):"<h3>¡Turno perfecto! 🎉</h3>";}
-function salir(){clearInterval(E&&E.timer);if(animationId)cancelAnimationFrame(animationId);pantalla("inicio");}
-document.querySelectorAll("[data-move]").forEach(b=>{const dir=b.dataset.move,key={up:"w",down:"s",left:"a",right:"d"}[dir];b.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true;});["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false));});$("#accionMovil").addEventListener("click",interactuar);$("#buscar").addEventListener("input",()=>{if(E)pintarRepisa();});actualizarRecord();
+
+function toggleProducto(id) {
+  const idx = E.bolsa.indexOf(id);
+  if (idx >= 0) E.bolsa.splice(idx, 1);
+  else E.bolsa.push(id);
+  pintarProductos();
+  actualizarBolsa();
+}
+
+function actualizarBolsa() {
+  const b = $("#basket");
+  if (!E.bolsa.length) {
+    b.textContent = "Selecciona productos";
+    $("#btnEntregar").disabled = true;
+  } else {
+    b.textContent = "Bolsa: " + E.bolsa.map(id => prod(id).nombre.split(" ")[0]).join(", ");
+    $("#btnEntregar").disabled = false;
+  }
+}
+
+function preguntar() {
+  const caso = E.fila[E.i];
+  if (!caso.preguntas || !caso.preguntas.length) {
+    alert("No hay más preguntas útiles.");
+    return;
+  }
+  const pendientes = caso.preguntas.filter((_, i) => !E.preguntasHechas.has(i));
+  if (!pendientes.length) {
+    alert("Ya hiciste todas las preguntas.");
+    return;
+  }
+  const modal = $("#modal");
+  modal.innerHTML = `<div class="modal-box"><h3>Preguntar al paciente</h3>` +
+    pendientes.map((p, idx) => `<button class="btn" onclick="hacerPregunta(${caso.preguntas.indexOf(p)})">${p[0]}</button>`).join("") +
+    `<button class="btn secondary" onclick="$('#modal').hidden=true">Cerrar</button></div>`;
+  modal.hidden = false;
+}
+
+function hacerPregunta(idx) {
+  const p = E.fila[E.i].preguntas[idx];
+  E.preguntasHechas.add(idx);
+  $("#modal").innerHTML = `<div class="modal-box"><p><b>Tú:</b> ${p[0]}</p><p><b>Paciente:</b> ${p[1]}</p><button class="btn primary" onclick="$('#modal').hidden=true">Entendido</button></div>`;
+}
+
+function resolver(accion) {
+  const caso = E.fila[E.i];
+  const okAcciones = Array.isArray(caso.accion) ? caso.accion : [caso.accion];
+  let correcto = okAcciones.includes(accion);
+  let puntos = 0;
+  let msg = "";
+
+  if (accion === "entregar") {
+    const needed = caso.ok || [];
+    const tiene = needed.every(grupo => grupo.some(id => E.bolsa.includes(id)));
+    const extra = E.bolsa.length > needed.flat().length;
+    correcto = correcto && tiene && !extra;
+    if (correcto) puntos = 100;
+    else msg = "Producto incorrecto o incompleto.";
+  } else {
+    if (correcto) puntos = 80;
+  }
+
+  if (correcto) {
+    E.puntos += puntos;
+    E.aciertos++;
+    msg = "¡Bien! " + (caso.explica || "");
+  } else {
+    E.errores.push({ nombre: caso.nombre, explica: caso.explica });
+    msg = "Incorrecto. " + (caso.explica || "");
+  }
+
+  $("#puntos").textContent = E.puntos;
+  if (customerMesh) customerMesh.userData.talking = false;
+
+  const modal = $("#modal");
+  modal.innerHTML = `<div class="modal-box"><h3>${correcto ? "Correcto" : "Revisa"}</h3><p>${msg}</p><button class="btn primary" onclick="$('#modal').hidden=true;siguienteCliente()">Siguiente</button></div>`;
+  modal.hidden = false;
+}
+
+function fin() {
+  if (E.puntos > progress.best) progress.best = E.puntos;
+  progress.served = (progress.served || 0) + E.aciertos;
+  saveProgress();
+  $("#marcador").textContent = `Puntos: ${E.puntos} · Aciertos: ${E.aciertos}/${E.fila.length}`;
+  $("#recordFinal").textContent = "Mejor puntuación: " + progress.best;
+  let html = "";
+  E.errores.forEach(e => html += `<p><b>${e.nombre}:</b> ${e.explica}</p>`);
+  $("#repaso").innerHTML = html || "<p>¡Perfecto!</p>";
+  pantalla("final");
+}
+
+function salir() {
+  if (confirm("¿Salir del turno? El progreso de esta partida se perderá.")) {
+    pantalla("inicio");
+  }
+}
+
+actualizarRecord();
+window.addEventListener("load", () => {});
