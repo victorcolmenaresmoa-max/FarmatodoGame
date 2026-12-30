@@ -3,47 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#0a3d62">
+<meta name="theme-color" content="#1a5276">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="mobile-web-app-capable" content="yes">
-<title>Turno en la Farmacia</title>
+<title>Farmacia · Simulador</title>
 <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
 <section class="pantalla" id="inicio">
   <div class="logo">✚ FARMACIA</div>
-  <h1>Turno en la farmacia</h1>
-  <p class="sub">Simulador educativo de atención en mostrador</p>
+  <h1>Simulador de Farmacia</h1>
+  <p class="sub">Atiende clientes · Busca medicamentos · Cobra en Bs</p>
   <div class="modes">
-    <button class="btn primary" onclick="empezar(8,false)">Práctica<br><small>8 clientes</small></button>
-    <button class="btn secondary" onclick="empezar(12,true)">Hora pico<br><small>12 clientes · tiempo</small></button>
-    <button class="btn secondary" onclick="empezar(CASOS.length,false)">Guardia completa<br><small>Todos los casos</small></button>
+    <button class="btn primary" onclick="empezar(6,false)">Práctica<br><small>6 clientes</small></button>
+    <button class="btn secondary" onclick="empezar(10,true)">Turno normal<br><small>10 clientes</small></button>
+    <button class="btn secondary" onclick="empezar(CASOS.length,false)">Guardia completa</button>
   </div>
-  <div class="record" id="recordInicio">Mejor puntuación: —</div>
-  <p class="disclaimer">Juego de fans, no oficial. Casos simplificados. No sustituye criterio profesional ni se usa para tratar pacientes reales.</p>
+  <div class="record" id="recordInicio">Mejor: —</div>
+  <p class="disclaimer">Juego educativo de fans. No oficial. Casos simplificados. No usar para tratar pacientes reales.</p>
 </section>
 
 <section class="pantalla" id="juego" hidden>
   <div id="mundo"></div>
-  <div class="ui-overlay">
-    <header class="top">
-      <div class="stat"><small>TICKET</small><b id="turno">1</b></div>
-      <div class="stat"><small>PUNTOS</small><b id="puntos">0</b></div>
-      <div class="stat"><small>COLA</small><b id="cola">0</b></div>
+  <div class="hud">
+    <div class="hud-top">
+      <div>Día <b id="dia">1</b></div>
+      <div>Puntos <b id="puntos">0</b></div>
+      <div>Cola <b id="cola">0</b></div>
       <button class="exit" onclick="salir()">✕</button>
-    </header>
+    </div>
     <div class="speech" id="speech" hidden>
       <div class="avatar" id="avatar">🙂</div>
-      <div class="text"><b id="nombreCliente"></b><p id="diceCliente"></p></div>
+      <div><b id="nombreCliente"></b><p id="diceCliente"></p></div>
     </div>
-    <div class="bottom-panel" id="panel">
+    <div class="controls">
+      <div class="joystick" id="joy"></div>
+      <button class="interact" id="btnInteract">E</button>
+    </div>
+    <div class="bottom-panel" id="panel" hidden>
       <div class="tabs" id="tabs"></div>
       <div class="products" id="products"></div>
-      <div class="basket" id="basket">Selecciona productos</div>
+      <div class="basket" id="basket">Selecciona</div>
       <div class="actions">
-        <button class="btn ask" onclick="preguntar()">Preguntar</button>
-        <button class="btn" id="btnBuscar" onclick="irABuscar()" disabled>Ir a buscar</button>
+        <button class="btn" onclick="preguntar()">Preguntar</button>
+        <button class="btn" id="btnBuscar" onclick="irABuscar()" disabled>Buscar en estante</button>
         <button class="btn deliver" id="btnEntregar" onclick="resolver('entregar')" disabled>Entregar</button>
         <button class="btn" onclick="resolver('rechazar')">No vender</button>
         <button class="btn" onclick="resolver('referir')">Referir</button>
@@ -59,7 +62,7 @@
   <p id="recordFinal"></p>
   <div id="repaso"></div>
   <button class="btn primary" onclick="pantalla('inicio')">Inicio</button>
-  <button class="btn secondary" onclick="location.reload()">Jugar de nuevo</button>
+  <button class="btn secondary" onclick="location.reload()">Jugar otra vez</button>
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
