@@ -1,72 +1,68 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f5f8f9"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="mobile-web-app-capable" content="yes">
-<title>Turno en la farmacia · Simulador</title>
-<link rel="stylesheet" href="css/estilo.css?v=mobilevisual1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0a3d62">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Turno en la Farmacia</title>
+<link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
-<section class="pantalla inicio" id="inicio">
-  <div class="hero-art"><div class="hero-cross">✚</div><div class="hero-shelf"></div><div class="hero-person">🧑🏽‍⚕️</div></div>
-  <div class="intro">
-    <span class="eyebrow">SIMULADOR DE FARMACIA</span><h1>Turno en la farmacia</h1>
-    <p>Entra, recorre los pasillos, revisa los estantes y atiende a cada cliente. Cada decisión cuenta.</p>
-    <div class="modes">
-      <button class="primary" onclick="empezar(8,false)">▶ Práctica <small>8 clientes · Sin reloj</small></button>
-      <button class="secondary" onclick="empezar(10,true)">⏱ Hora pico <small>10 clientes · Con reloj</small></button>
-      <button class="secondary" onclick="empezar(CASOS.length,false)">★ Guardia completa <small>Todos los casos</small></button>
-    </div>
-    <div class="best-score" id="recordInicio">Tu mejor puntuación: —</div>
-    <p class="disclaimer">Juego educativo de práctica, no oficial y sin relación con Farmatodo. Los casos son simplificados y no sustituyen la formación, el prospecto, la normativa ni el criterio profesional. No usar para tratar pacientes reales.</p>
+<section class="pantalla" id="inicio">
+  <div class="logo">✚ FARMACIA</div>
+  <h1>Turno en la farmacia</h1>
+  <p class="sub">Simulador educativo de atención en mostrador</p>
+  <div class="modes">
+    <button class="btn primary" onclick="empezar(8,false)">Práctica<br><small>8 clientes</small></button>
+    <button class="btn secondary" onclick="empezar(12,true)">Hora pico<br><small>12 clientes · tiempo</small></button>
+    <button class="btn secondary" onclick="empezar(CASOS.length,false)">Guardia completa<br><small>Todos los casos</small></button>
   </div>
+  <div class="record" id="recordInicio">Mejor puntuación: —</div>
+  <p class="disclaimer">Juego de fans, no oficial. Casos simplificados. No sustituye criterio profesional ni se usa para tratar pacientes reales.</p>
 </section>
 
-<section class="pantalla game" id="juego" hidden>
-  <header class="topbar">
-    <div class="brand"><span class="brand-mark">+</span><div><b>FARMACIA</b><small>Turno de práctica</small></div></div>
-    <div class="stats"><div><small>TICKET</small><b id="turno">—</b></div><div><small>PUNTOS</small><b id="puntos">0</b></div><div><small>EN COLA</small><b id="cola">0</b></div></div>
-    <button class="exit" onclick="salir()">✕ <span>Salir</span></button>
-  </header>
-  <main class="game-layout">
-    <div class="world-wrap">
-      <div class="world-label"><span class="live-dot"></span> FARMACIA · ÁREA DE ATENCIÓN <span id="horaJuego">09:00</span></div>
-      <div id="mundo" role="img" aria-label="Farmacia 3D explorable"></div>
-      <div class="dialogue-bubble" id="dialogoCliente" hidden><span class="dialogue-avatar">🙂</span><div><b class="dialogue-name">Cliente</b><p class="dialogue-text"></p></div></div>
-      <div class="world-hint" id="worldHint">Usa WASD o las flechas para caminar. Acércate a un estante o cliente y pulsa E.</div>
-      <div class="mobile-controls"><button data-move="up">▲</button><div><button data-move="left">◀</button><button data-move="down">▼</button><button data-move="right">▶</button></div><button id="accionMovil">E · Interactuar</button></div>
-      <div class="interaction-tag" id="interactionTag" hidden></div>
+<section class="pantalla" id="juego" hidden>
+  <div id="mundo"></div>
+  <div class="ui-overlay">
+    <header class="top">
+      <div class="stat"><small>TICKET</small><b id="turno">1</b></div>
+      <div class="stat"><small>PUNTOS</small><b id="puntos">0</b></div>
+      <div class="stat"><small>COLA</small><b id="cola">0</b></div>
+      <button class="exit" onclick="salir()">✕</button>
+    </header>
+    <div class="speech" id="speech" hidden>
+      <div class="avatar" id="avatar">🙂</div>
+      <div class="text"><b id="nombreCliente"></b><p id="diceCliente"></p></div>
     </div>
-    <aside class="side-panel">
-      <div class="side-heading"><div><span class="eyebrow">TU JORNADA</span><h2>Mostrador</h2></div><span class="status-pill">EN TURNO</span></div>
-      <div class="customer-card" id="customerCard">
-        <div class="empty-customer"><span>🧑‍🤝‍🧑</span><b>La farmacia está abierta</b><p>Llama al siguiente cliente para comenzar a atender.</p><button class="primary" id="llamarBtn" onclick="llamar()">📣 Llamar siguiente</button></div>
+    <div class="bottom-panel" id="panel">
+      <div class="tabs" id="tabs"></div>
+      <div class="products" id="products"></div>
+      <div class="basket" id="basket">Selecciona productos</div>
+      <div class="actions">
+        <button class="btn ask" onclick="preguntar()">Preguntar</button>
+        <button class="btn deliver" id="btnEntregar" onclick="resolver('entregar')" disabled>Entregar</button>
+        <button class="btn" onclick="resolver('rechazar')">No vender</button>
+        <button class="btn" onclick="resolver('referir')">Referir</button>
       </div>
-      <div class="shelf-tools">
-        <div class="section-title"><b>Explorar inventario</b><span id="stockCount"></span></div>
-        <input id="buscar" type="search" placeholder="⌕ Buscar medicamento..." oninput="pintarRepisa()">
-        <nav id="pestanas"></nav>
-        <div id="estante" class="product-list"></div>
-      </div>
-      <div class="basket">
-        <div class="section-title"><b>Productos seleccionados</b><span id="basketCount">0</span></div>
-        <div id="bolsa"><span class="muted">Aún no has seleccionado productos.</span></div>
-        <div class="decision-buttons">
-          <button class="deliver" id="entregar" onclick="resolver('entregar')" disabled>Entregar productos</button>
-          <button onclick="resolver('rechazar')">No vender</button>
-          <button onclick="resolver('referir')">Referir al médico</button>
-        </div>
-      </div>
-    </aside>
-  </main>
-  <div id="modal" hidden><div class="modal-sheet"></div></div>
+    </div>
+  </div>
+  <div id="modal" hidden></div>
 </section>
 
-<section class="pantalla final" id="final" hidden>
-  <div class="result-icon">✓</div><span class="eyebrow">JORNADA COMPLETADA</span><h1>Fin del turno</h1>
-  <p id="marcador" class="score-line"></p><p id="recordFinal" class="record-line"></p>
-  <div id="repaso"></div><div class="final-actions"><button class="primary" onclick="pantalla('inicio')">Volver al inicio</button><button class="secondary" onclick="empezar(CASOS.length,false)">Jugar otra vez</button></div>
+<section class="pantalla" id="final" hidden>
+  <h1>Fin del turno</h1>
+  <p id="marcador"></p>
+  <p id="recordFinal"></p>
+  <div id="repaso"></div>
+  <button class="btn primary" onclick="pantalla('inicio')">Inicio</button>
+  <button class="btn secondary" onclick="location.reload()">Jugar de nuevo</button>
 </section>
+
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="js/datos.js?v=3d4bbd5"></script><script src="js/juego.js?v=mobilevisual1"></script>
-</body></html>
+<script src="js/datos.js"></script>
+<script src="js/juego.js"></script>
+</body>
+</html>
